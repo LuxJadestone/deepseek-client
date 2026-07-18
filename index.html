@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DeepSeek Client — 科学调用客户端</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======== 侧边栏 ======== -->
+<aside id="sidebar">
+  <div class="sidebar-header">
+    <button id="btn-new-chat" class="btn-primary" title="新建对话">＋ 新对话</button>
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="搜索对话…" autocomplete="off">
+    </div>
+  </div>
+  <nav id="conv-list" class="conv-list"></nav>
+  <div class="sidebar-footer">
+    <span id="token-usage">📊 Token: --</span>
+    <button id="btn-settings-toggle" class="btn-icon" title="设置">⚙️</button>
+  </div>
+</aside>
+
+<!-- ======== 主聊天区 ======== -->
+<main id="main">
+  <header class="chat-header">
+    <button id="btn-toggle-sidebar" class="btn-icon" title="侧边栏">☰</button>
+    <h1 id="chat-title">DeepSeek Client</h1>
+    <div class="header-actions">
+      <button id="btn-clear-context" class="btn-sm" title="清空上下文">🗑️ 清空上下文</button>
+      <select id="model-select" class="model-select">
+        <option value="deepseek-v4-flash">V4 Flash</option>
+        <option value="deepseek-v4-pro">V4 Pro</option>
+      </select>
+    </div>
+  </header>
+
+  <div id="chat-messages" class="chat-messages">
+    <div class="welcome-screen">
+      <div class="welcome-logo">🧠</div>
+      <h2>DeepSeek 科学客户端</h2>
+      <p>支持思考模式 · 上下文管理 · Function Calling · 流式输出</p>
+      <div class="quick-actions">
+        <button class="quick-btn" data-prompt="解释一下深度学习的反向传播算法">📖 解释深度学习</button>
+        <button class="quick-btn" data-prompt="用 Python 写一个快速排序算法">💻 写代码</button>
+        <button class="quick-btn" data-prompt="帮我分析一下这段文字的情感倾向">🔍 分析文本</button>
+        <button class="quick-btn" data-prompt="比较一下 REST 和 GraphQL 的优缺点">⚖️ 技术对比</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-input-area">
+    <div class="input-row">
+      <textarea id="msg-input" rows="1" placeholder="输入消息… (Shift+Enter 换行, Enter 发送)"
+        autofocus></textarea>
+      <button id="btn-send" class="btn-send" title="发送">➤</button>
+    </div>
+    <div class="input-options">
+      <label class="option-label" title="启用 V4 思考模式">
+        <input type="checkbox" id="opt-thinking"> 🧠 思考
+      </label>
+      <select id="opt-reasoning-effort" class="effort-select" title="思考强度">
+        <option value="high">High</option>
+        <option value="max">Max</option>
+      </select>
+      <label class="option-label" title="启用工具调用">
+        <input type="checkbox" id="opt-tools"> 🔧 Tools
+      </label>
+      <span class="token-estimate" id="input-tokens">~0 tokens</span>
+    </div>
+  </div>
+</main>
+
+<!-- ======== 设置面板 (滑出) ======== -->
+<div id="settings-overlay" class="overlay hidden"></div>
+<aside id="settings-panel" class="settings-panel hidden">
+  <div class="settings-header">
+    <h3>⚙️ 参数设置</h3>
+    <button id="btn-close-settings" class="btn-icon">✕</button>
+  </div>
+  <div class="settings-body">
+    <div class="setting-group">
+      <label>Temperature <span id="val-temperature">0.7</span></label>
+      <input type="range" id="set-temperature" min="0" max="2" step="0.05" value="0.7">
+      <small>越高越有创意，越低越保守</small>
+    </div>
+    <div class="setting-group">
+      <label>Top P <span id="val-top-p">0.9</span></label>
+      <input type="range" id="set-top-p" min="0" max="1" step="0.05" value="0.9">
+      <small>核采样概率阈值</small>
+    </div>
+    <div class="setting-group">
+      <label>Max Tokens <span id="val-max-tokens">4096</span></label>
+      <input type="range" id="set-max-tokens" min="256" max="384000" step="256" value="4096">
+      <small>单次回复最大长度（V4 最高 384K）</small>
+    </div>
+    <div class="setting-group">
+      <label>推理强度 (Reasoning Effort)</label>
+      <select id="set-reasoning-effort">
+        <option value="high">High（默认，常规推理）</option>
+        <option value="max">Max（最强推理，复杂任务）</option>
+      </select>
+      <small>仅在思考模式启用时生效</small>
+    </div>
+    <div class="setting-group">
+      <label>系统提示词 (System Prompt)</label>
+      <textarea id="set-system-prompt" rows="4" placeholder="设定 AI 的角色和行为…"></textarea>
+    </div>
+    <div class="setting-group">
+      <label>API 地址</label>
+      <input type="text" id="set-api-base" value="http://localhost:8000" placeholder="后端地址">
+    </div>
+    <div class="setting-group">
+      <label>自动清理阈值 (tokens)</label>
+      <input type="number" id="set-auto-clean" value="1000000" step="100000" min="10000">
+      <small>超出后自动删除早期对话（默认 100 万）</small>
+    </div>
+    <button id="btn-save-settings" class="btn-primary">保存设置</button>
+  </div>
+</aside>
+
+<!-- ======== 删除确认弹窗 ======== -->
+<div id="modal-overlay" class="overlay hidden"></div>
+<div id="confirm-modal" class="modal hidden">
+  <p id="confirm-text">确定要删除此对话？</p>
+  <div class="modal-actions">
+    <button id="btn-confirm-yes" class="btn-danger">确定删除</button>
+    <button id="btn-confirm-no" class="btn-secondary">取消</button>
+  </div>
+</div>
+
+<script src="js/storage.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
